@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+try:
+    import sqlite3
+    HAS_SQLITE = True
+except ImportError:
+    sqlite3 = None  # type: ignore[assignment]
+    HAS_SQLITE = False
 
 from .sectors import all_assets
 
@@ -19,10 +26,18 @@ class AegisDB:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_schema()
+        self._use_sqlite = HAS_SQLITE
+        self._lock = threading.RLock()
+        self._mem_assets: Dict[str, Dict[str, Any]] = {}
+        self._mem_incidents: List[Dict[str, Any]] = []
+        self._mem_audit: List[Dict[str, Any]] = []
+        self._audit_seq = 0
+
+        if self._use_sqlite:
+            self._init_schema()
         self.seed_assets()
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self):
         conn = sqlite3.connect(str(self.db_path))
         conn.row_factory = sqlite3.Row
         return conn
@@ -77,6 +92,26 @@ class AegisDB:
 
     def seed_assets(self) -> None:
         now = _now_iso()
+        if not self._use_sqlite:
+            with self._lock:
+                for asset in all_assets():
+                    self._mem_assets.setdefault(
+                        asset.id,
+                        {
+                            "id": asset.id,
+                            "name": asset.name,
+                            "sector": asset.sector,
+                            "role": asset.role,
+                            "ip": asset.ip,
+                            "criticality": asset.criticality,
+                            "auto_isolate_allowed": asset.auto_isolate_allowed,
+                            "safety_note": asset.safety_note,
+                            "status": "ONLINE",
+                            "last_risk_score": 0,
+                            "last_seen": now,
+                        },
+                    )
+            return
         with self._connect() as conn:
             for asset in all_assets():
                 conn.execute(
@@ -100,6 +135,14 @@ class AegisDB:
                 )
 
     def list_assets(self, sector: Optional[str] = None) -> List[Dict[str, Any]]:
+        if not self._use_sqlite:
+            with self._lock:
+                items = list(self._mem_assets.values())
+                if sector and sector != "all":
+                    items = [a for a in items if a["sector"] == sector]
+                items.sort(key=lambda a: (a["sector"], a["name"]))
+                items.sort(key=lambda a: {"CRITICAL": 0, "HIGH": 1, "STANDARD": 2}.get(a["criticality"], 3))
+                return [dict(a) for a in items]
         with self._connect() as conn:
             if sector and sector != "all":
                 rows = conn.execute(
@@ -119,13 +162,38 @@ class AegisDB:
             ]
 
     def update_asset_state(self, asset_id: str, status: str, risk_score: int) -> None:
+        now = _now_iso()
+        if not self._use_sqlite:
+            with self._lock:
+                if asset_id in self._mem_assets:
+                    self._mem_assets[asset_id]["status"] = status
+                    self._mem_assets[asset_id]["last_risk_score"] = risk_score
+                    self._mem_assets[asset_id]["last_seen"] = now
+            return
         with self._connect() as conn:
             conn.execute(
                 "UPDATE assets SET status = ?, last_risk_score = ?, last_seen = ? WHERE id = ?",
-                (status, risk_score, _now_iso(), asset_id),
+                (status, risk_score, now, asset_id),
             )
 
     def record_incident(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if not self._use_sqlite:
+            with self._lock:
+                self._mem_incidents.insert(0, json.loads(json.dumps(payload)))
+                self._audit_seq += 1
+                self._mem_audit.insert(
+                    0,
+                    {
+                        "id": self._audit_seq,
+                        "created_at": payload["created_at"],
+                        "actor": "AegisGuard-AI",
+                        "action": payload["action_type"],
+                        "asset_id": payload["asset_id"],
+                        "incident_id": payload["id"],
+                        "detail": payload["action_summary"],
+                    },
+                )
+            return payload
         with self._connect() as conn:
             conn.execute(
                 """
@@ -170,6 +238,12 @@ class AegisDB:
         return payload
 
     def list_incidents(self, sector: Optional[str] = None, limit: int = 30) -> List[Dict[str, Any]]:
+        if not self._use_sqlite:
+            with self._lock:
+                items = self._mem_incidents
+                if sector and sector != "all":
+                    items = [i for i in items if i["sector"] == sector]
+                return [json.loads(json.dumps(i)) for i in items[:limit]]
         with self._connect() as conn:
             if sector and sector != "all":
                 rows = conn.execute(
@@ -191,6 +265,12 @@ class AegisDB:
         return results
 
     def get_incident(self, incident_id: str) -> Optional[Dict[str, Any]]:
+        if not self._use_sqlite:
+            with self._lock:
+                for i in self._mem_incidents:
+                    if i["id"] == incident_id:
+                        return json.loads(json.dumps(i))
+            return None
         with self._connect() as conn:
             r = conn.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,)).fetchone()
         if not r:
@@ -203,6 +283,29 @@ class AegisDB:
 
     def rollback_asset(self, asset_id: str, actor: str = "Human-Operator") -> None:
         now = _now_iso()
+        if not self._use_sqlite:
+            with self._lock:
+                if asset_id in self._mem_assets:
+                    self._mem_assets[asset_id]["status"] = "ONLINE"
+                    self._mem_assets[asset_id]["last_risk_score"] = 0
+                    self._mem_assets[asset_id]["last_seen"] = now
+                for inc in self._mem_incidents:
+                    if inc["asset_id"] == asset_id and inc["status"] == "ACTIVE":
+                        inc["status"] = "ROLLED_BACK"
+                self._audit_seq += 1
+                self._mem_audit.insert(
+                    0,
+                    {
+                        "id": self._audit_seq,
+                        "created_at": now,
+                        "actor": actor,
+                        "action": "HUMAN_ROLLBACK",
+                        "asset_id": asset_id,
+                        "incident_id": None,
+                        "detail": f"Operator restored {asset_id} back to ONLINE and closed active alerts.",
+                    },
+                )
+            return
         with self._connect() as conn:
             conn.execute(
                 "UPDATE assets SET status = 'ONLINE', last_risk_score = 0, last_seen = ? WHERE id = ?",
@@ -227,12 +330,24 @@ class AegisDB:
 
     def reset_demo(self) -> None:
         now = _now_iso()
+        if not self._use_sqlite:
+            with self._lock:
+                self._mem_incidents.clear()
+                self._mem_audit.clear()
+                for a in self._mem_assets.values():
+                    a["status"] = "ONLINE"
+                    a["last_risk_score"] = 0
+                    a["last_seen"] = now
+            return
         with self._connect() as conn:
             conn.execute("DELETE FROM incidents")
             conn.execute("DELETE FROM audit_log")
             conn.execute("UPDATE assets SET status = 'ONLINE', last_risk_score = 0, last_seen = ?", (now,))
 
     def list_audit(self, limit: int = 25) -> List[Dict[str, Any]]:
+        if not self._use_sqlite:
+            with self._lock:
+                return [dict(a) for a in self._mem_audit[:limit]]
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)

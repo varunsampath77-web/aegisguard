@@ -7,3 +7,6 @@ data/*.db
 data/*.db-journal
 .DS_Store
 .env
+vendor/
+.firebaserc
+
