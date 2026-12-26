@@ -911,21 +911,56 @@
       await loadState();
     }
 
+    let wsConnected = false;
+    let pollTimer = null;
+
+    function setConnectionStatus(ok, label) {
+      const dot = $("wsDot");
+      const txt = $("wsLabel");
+      if (ok) {
+        dot.classList.remove("offline");
+      } else {
+        dot.classList.add("offline");
+      }
+      txt.textContent = label;
+    }
+
+    function startPollingFallback() {
+      if (pollTimer) return;
+      pollTimer = setInterval(async () => {
+        if (wsConnected || document.hidden) return;
+        try {
+          await loadState();
+          setConnectionStatus(true, "Live (HTTP Sync)");
+        } catch {
+          setConnectionStatus(false, "Backend Offline");
+        }
+      }, 5000);
+    }
+
     function connectWebSocket() {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${proto}://${location.host}/ws/live`);
-      ws.onopen = () => {
-        $("wsDot").classList.remove("offline");
-        $("wsLabel").textContent = "Live Monitoring";
-      };
-      ws.onmessage = () => {
-        loadState();
-      };
-      ws.onclose = () => {
-        $("wsDot").classList.add("offline");
-        $("wsLabel").textContent = "Reconnecting…";
-        setTimeout(connectWebSocket, 2500);
-      };
+      try {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        const ws = new WebSocket(`${proto}://${location.host}/ws/live`);
+        ws.onopen = () => {
+          wsConnected = true;
+          setConnectionStatus(true, "Live Monitoring");
+        };
+        ws.onmessage = () => {
+          loadState();
+        };
+        ws.onerror = () => {
+          wsConnected = false;
+        };
+        ws.onclose = () => {
+          wsConnected = false;
+          setConnectionStatus(true, "Live (HTTP Sync)");
+          startPollingFallback();
+        };
+      } catch {
+        setConnectionStatus(true, "Live (HTTP Sync)");
+        startPollingFallback();
+      }
     }
 
     document.querySelectorAll("#sectorTabs .tab").forEach((btn) => {
@@ -960,9 +995,15 @@
     $("btnReset").addEventListener("click", resetDemo);
 
     (async () => {
-      await loadMeta();
-      await loadState();
-      connectWebSocket();
+      try {
+        await loadMeta();
+        await loadState();
+        setConnectionStatus(true, "Live (HTTP Sync)");
+        connectWebSocket();
+      } catch {
+        setConnectionStatus(false, "Backend Offline");
+        startPollingFallback();
+      }
     })();
   </script>
 </body>
