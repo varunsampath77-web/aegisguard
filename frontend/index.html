@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisGuard — Autonomous Cyber Defense for Public Infrastructure</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1a2335;
+      --border: #26324a;
+      --text: #e5edf8;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --ok: #10b981;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.16);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.16);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.15);
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: radial-gradient(circle at 15% 0%, #13203d 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .dot.offline { background: var(--warn); box-shadow: none; }
+
+    /* Sector Tabs */
+    .sector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--surface-2);
+      color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.3);
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .c-ok { color: var(--ok); }
+    .c-warn { color: var(--warn); }
+    .c-danger { color: var(--danger); }
+    .c-purple { color: var(--purple); }
+    .c-accent { color: var(--accent); }
+
+    /* Simulator Bar */
+    .sim-bar {
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.09), rgba(16, 185, 129, 0.06));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sim-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-right: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      min-width: 190px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: #0ea5e9; color: #05131f; }
+    .btn-primary:hover { background: #38bdf8; }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: #3d4f73; }
+    .btn-restore {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+    .btn-restore:hover { background: rgba(16, 185, 129, 0.24); }
+
+    /* Main Split */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .panel-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .panel-sub { font-size: 12px; color: var(--muted); }
+
+    /* Assets */
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 11px;
+    }
+
+    .asset-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s ease;
+    }
+
+    .asset-card.status-ISOLATED { border-color: rgba(244, 63, 94, 0.65); }
+    .asset-card.status-PROTECTED_ALERT { border-color: rgba(245, 158, 11, 0.75); }
+    .asset-card.status-THROTTLED { border-color: rgba(245, 158, 11, 0.5); }
+
+    .asset-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .asset-name { font-size: 14px; font-weight: 700; }
+    .asset-meta { font-size: 11.5px; color: var(--muted); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .b-online { background: var(--ok-bg); color: var(--ok); }
+    .b-isolated { background: var(--danger-bg); color: var(--danger); }
+    .b-protected { background: var(--warn-bg); color: var(--warn); }
+    .b-throttled { background: var(--warn-bg); color: var(--warn); }
+    .b-critical-asset { background: var(--purple-bg); color: var(--purple); }
+    .b-high-asset { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+    .b-std-asset { background: rgba(147, 164, 195, 0.14); color: var(--muted); }
+
+    .risk-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #0d1424;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+      background: var(--ok);
+    }
+
+    .asset-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .safety-hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    /* Explainer Card */
+    .briefing {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 14px;
+    }
+
+    .briefing-empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 18px 8px;
+      text-align: center;
+    }
+
+    .briefing h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .briefing-section {
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(38, 50, 74, 0.7);
+      font-size: 13px;
+    }
+
+    .briefing-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .briefing ul {
+      padding-left: 18px;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .briefing li { margin-bottom: 4px; font-size: 12.5px; }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #0d1424;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Incident Feed & Audit */
+    .feed-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .feed-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .feed-item:hover, .feed-item.selected {
+      border-color: var(--accent);
+    }
+
+    .feed-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .feed-title { font-size: 12.5px; font-weight: 700; }
+    .feed-meta { font-size: 11px; color: var(--muted); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      max-width: 340px;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    footer {
+      margin-top: 28px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">🛡️</div>
+        <div>
+          <h1>AegisGuard</h1>
+          <p>Autonomous Cyber Defense for Hospitals, Schools &amp; Public Utilities</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="pill">Offline Isolation Forest ML</span>
+        <span class="pill">Safety Override Allow-list Active</span>
+        <span class="pill"><span id="wsDot" class="dot offline"></span><span id="wsLabel">Connecting…</span></span>
+      </div>
+    </header>
+
+    <div class="sector-bar">
+      <div class="tabs" id="sectorTabs">
+        <button class="tab active" data-sector="all">All Sectors</button>
+        <button class="tab" data-sector="hospital">Hospitals</button>
+        <button class="tab" data-sector="school">Schools</button>
+        <button class="tab" data-sector="utility">Water &amp; Power</button>
+      </div>
+      <div class="panel-sub" id="sectorDesc">
+        Unified protection across clinics, schools, and municipal utilities—zero enterprise IT team required.
+      </div>
+    </div>
+
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <div class="stat-label">Protected Assets</div>
+        <div class="stat-value c-accent" id="sTotal">0</div>
+        <div class="stat-sub" id="sCriticalSub">0 marked safety-critical</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Online &amp; Healthy</div>
+        <div class="stat-value c-ok" id="sOnline">0</div>
+        <div class="stat-sub">Operating normally</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Auto-Isolated</div>
+        <div class="stat-value c-danger" id="sIsolated">0</div>
+        <div class="stat-sub">Spread stopped safely</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Safety Overrides</div>
+        <div class="stat-value c-purple" id="sOverrides">0</div>
+        <div class="stat-sub">Critical devices kept running</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Alerts</div>
+        <div class="stat-value c-warn" id="sActive">0</div>
+        <div class="stat-sub">Awaiting human review</div>
+      </div>
+    </section>
+
+    <section class="sim-bar">
+      <div class="sim-title">⚡ Safe Attack Simulator</div>
+      <select id="simAsset" aria-label="Target device"></select>
+      <select id="simScenario" aria-label="Attack scenario">
+        <option value="ransomware">Ransomware Encryption Burst</option>
+        <option value="brute_force">Brute-Force Login Attack</option>
+        <option value="data_exfil">Bulk Data Exfiltration</option>
+        <option value="rogue_lateral">Rogue Lateral Network Scan</option>
+        <option value="normal">Normal Baseline Traffic</option>
+      </select>
+      <button class="btn btn-primary" id="btnSimulate">Simulate Event</button>
+      <button class="btn btn-ghost" id="btnReset">Reset Demo</button>
+    </section>
+
+    <main class="workspace">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Protected Equipment &amp; Allow-List</h2>
+            <div class="panel-sub">CRITICAL devices (purple) are never auto-shut down. Every action is reversible in 1 click.</div>
+          </div>
+        </div>
+        <div class="asset-grid" id="assetGrid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Plain-English Incident Briefing</h2>
+            <div class="panel-sub">Written for hospital admins, school principals, and plant operators.</div>
+          </div>
+        </div>
+
+        <div class="briefing" id="briefingBox">
+          <div class="briefing-empty">
+            All monitored equipment is calm.<br />
+            Run a simulated attack above to see AegisGuard detect the anomaly, apply safe containment, and explain the next steps.
+          </div>
+        </div>
+
+        <div class="feed-tabs">
+          <button class="tab active" id="tabIncidents">Incidents</button>
+          <button class="tab" id="tabAudit">Audit Trail</button>
+        </div>
+        <div class="feed-list" id="feedList"></div>
+      </section>
+    </main>
+
+    <footer>
+      AegisGuard MVP · Runs 100% locally with zero cloud lock-in · Safe simulation mode (no real network attacks or shutdowns).
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      sector: "all",
+      view: "incidents",
+      assets: [],
+      incidents: [],
+      audit: [],
+      sectorsMeta: {},
+      selectedIncidentId: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function statusBadge(status) {
+      if (status === "ISOLATED") return `<span class="badge b-isolated">ISOLATED</span>`;
+      if (status === "PROTECTED_ALERT") return `<span class="badge b-protected">SAFETY HOLD</span>`;
+      if (status === "THROTTLED") return `<span class="badge b-throttled">THROTTLED</span>`;
+      return `<span class="badge b-online">ONLINE</span>`;
+    }
+
+    function criticalityBadge(crit) {
+      if (crit === "CRITICAL") return `<span class="badge b-critical-asset">🔒 CRITICAL</span>`;
+      if (crit === "HIGH") return `<span class="badge b-high-asset">HIGH</span>`;
+      return `<span class="badge b-std-asset">STANDARD</span>`;
+    }
+
+    function riskColor(score) {
+      if (score >= 78) return "var(--danger)";
+      if (score >= 52) return "var(--warn)";
+      return "var(--ok)";
+    }
+
+    function sectorLabel(sec) {
+      return state.sectorsMeta[sec]?.short_label || sec;
+    }
+
+    async function loadMeta() {
+      const res = await fetch("/api/meta");
+      const data = await res.json();
+      state.sectorsMeta = data.sectors || {};
+    }
+
+    async function loadState() {
+      const res = await fetch(`/api/state?sector=${encodeURIComponent(state.sector)}`);
+      const data = await res.json();
+      state.assets = data.assets || [];
+      state.incidents = data.incidents || [];
+      state.audit = data.audit || [];
+
+      if (state.incidents.length > 0 && !state.incidents.some((i) => i.id === state.selectedIncidentId)) {
+        state.selectedIncidentId = state.incidents[0].id;
+      } else if (state.incidents.length === 0) {
+        state.selectedIncidentId = null;
+      }
+
+      renderStats(data.stats);
+      renderSimulatorOptions();
+      renderAssets();
+      renderBriefing();
+      renderFeed();
+    }
+
+    function renderStats(stats) {
+      $("sTotal").textContent = stats.total_assets ?? 0;
+      $("sCriticalSub").textContent = `${stats.critical_assets ?? 0} marked safety-critical`;
+      $("sOnline").textContent = stats.online_assets ?? 0;
+      $("sIsolated").textContent = stats.isolated_assets ?? 0;
+      $("sOverrides").textContent = stats.safety_overrides ?? 0;
+      $("sActive").textContent = stats.active_incidents ?? 0;
+    }
+
+    function renderSimulatorOptions() {
+      const sel = $("simAsset");
+      const prev = sel.value;
+      sel.innerHTML = state.assets
+        .map(
+          (a) =>
+            `<option value="${escapeHtml(a.id)}">[${escapeHtml(sectorLabel(a.sector))}] ${escapeHtml(a.name)} (${escapeHtml(a.criticality)})</option>`
+        )
+        .join("");
+      if (state.assets.some((a) => a.id === prev)) {
+        sel.value = prev;
+      }
+    }
+
+    function renderAssets() {
+      const grid = $("assetGrid");
+      grid.innerHTML = state.assets
+        .map((a) => {
+          const score = Number(a.last_risk_score || 0);
+          const needsRestore = a.status !== "ONLINE";
+          return `
+            <div class="asset-card status-${escapeHtml(a.status)}">
+              <div class="asset-top">
+                <div>
+                  <div class="asset-name">${escapeHtml(a.name)}</div>
+                  <div class="asset-meta">${escapeHtml(sectorLabel(a.sector))} · ${escapeHtml(a.role)} · ${escapeHtml(a.ip)}</div>
+                </div>
+                ${statusBadge(a.status)}
+              </div>
+              <div class="risk-row">
+                <span>${criticalityBadge(a.criticality)}</span>
+                <span>Risk: <strong style="color:${riskColor(score)}">${score}/100</strong></span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${Math.max(4, score)}%; background:${riskColor(score)}"></div>
+              </div>
+              <div class="asset-footer">
+                <span class="safety-hint">${escapeHtml(a.auto_isolate_allowed ? "Auto-quarantine enabled" : "Protected: alert & throttle only")}</span>
+                ${
+                  needsRestore
+                    ? `<button class="btn btn-restore" onclick="rollbackAsset('${escapeHtml(a.id)}')">Restore Device</button>`
+                    : ""
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderBriefing() {
+      const box = $("briefingBox");
+      const inc = state.incidents.find((i) => i.id === state.selectedIncidentId);
+      if (!inc) {
+        box.innerHTML = `<div class="briefing-empty">
+          All monitored equipment is calm.<br />
+          Run a simulated attack above to see AegisGuard detect the anomaly, apply safe containment, and explain the next steps.
+        </div>`;
+        return;
+      }
+
+      const exp = inc.explanation || {};
+      const badgeClass =
+        inc.severity === "CRITICAL"
+          ? "b-isolated"
+          : inc.severity === "MEDIUM"
+          ? "b-throttled"
+          : "b-online";
+
+      const steps = (exp.next_steps || [])
+        .map((s) => `<li>${escapeHtml(s)}</li>`)
+        .join("");
+
+      const chips = (inc.top_drivers || [])
+        .map((d) => `<span class="chip">${escapeHtml(d.feature)}: ${escapeHtml(d.value)} (+${escapeHtml(d.z_score)}σ)</span>`)
+        .join("");
+
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div>
+            <h3>${escapeHtml(exp.headline || inc.scenario)}</h3>
+            <div class="asset-meta">${escapeHtml(inc.id)} · ${escapeHtml(inc.asset_name)} · For: ${escapeHtml(exp.audience_role || "Staff")}</div>
+          </div>
+          <span class="badge ${badgeClass}">${escapeHtml(inc.severity)} · ${inc.risk_score}/100</span>
+        </div>
+
+        <div class="briefing-section">
+          <div class="briefing-label">What happened</div>
+          <div>${escapeHtml(exp.what_happened)}</div>
+        </div>
+
+        <div class="briefing-section">
+          <div class="briefing-label">What AegisGuard already did</div>
+          <div>${escapeHtml(exp.what_we_did)}</div>
+        </div>
+
+        <div class="briefing-section">
+          <div class="briefing-label">What you should do next</div>
+          <ul>${steps}</ul>
+        </div>
+
+        <div class="briefing-section">
+          <div class="briefing-label">ML Attribution (Isolation Forest: ${escapeHtml(inc.isolation_score)})</div>
+          <div class="chip-row">${chips || `<span class="chip">Within normal baseline</span>`}</div>
+        </div>
+      `;
+    }
+
+    function renderFeed() {
+      const list = $("feedList");
+      if (state.view === "audit") {
+        if (!state.audit.length) {
+          list.innerHTML = `<div class="briefing-empty">No audit entries yet.</div>`;
+          return;
+        }
+        list.innerHTML = state.audit
+          .map(
+            (a) => `
+              <div class="feed-item">
+                <div class="feed-top">
+                  <span class="feed-title">${escapeHtml(a.action)}</span>
+                  <span class="feed-meta">${escapeHtml(a.actor)}</span>
+                </div>
+                <div class="feed-meta">${escapeHtml(a.detail)}</div>
+                <div class="feed-meta" style="margin-top:3px;">${escapeHtml(a.created_at)}</div>
+              </div>
+            `
+          )
+          .join("");
+        return;
+      }
+
+      if (!state.incidents.length) {
+        list.innerHTML = `<div class="briefing-empty">No incidents recorded yet.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.incidents
+        .map((inc) => {
+          const isSelected = inc.id === state.selectedIncidentId;
+          const badge =
+            inc.status === "ROLLED_BACK"
+              ? `<span class="badge b-online">RESTORED</span>`
+              : inc.action_type === "SAFE_HOLD_PROTECTED"
+              ? `<span class="badge b-protected">SAFETY HOLD</span>`
+              : inc.action_type === "AUTO_ISOLATE"
+              ? `<span class="badge b-isolated">ISOLATED</span>`
+              : `<span class="badge b-std-asset">${escapeHtml(inc.severity)}</span>`;
+          return `
+            <div class="feed-item ${isSelected ? "selected" : ""}" onclick="selectIncident('${escapeHtml(inc.id)}')">
+              <div class="feed-top">
+                <span class="feed-title">${escapeHtml(inc.asset_name)} — ${escapeHtml(inc.explanation?.headline || inc.scenario)}</span>
+                ${badge}
+              </div>
+              <div class="feed-meta">${escapeHtml(inc.id)} · ${escapeHtml(sectorLabel(inc.sector))} · Risk ${inc.risk_score}/100 · ${escapeHtml(inc.created_at)}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function selectIncident(id) {
+      state.selectedIncidentId = id;
+      renderBriefing();
+      renderFeed();
+    }
+
+    async function rollbackAsset(assetId) {
+      try {
+        const res = await fetch(`/api/assets/${encodeURIComponent(assetId)}/rollback`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: "Human-Operator" }),
+        });
+        if (!res.ok) throw new Error("Rollback failed");
+        showToast(`Restored ${assetId} back to ONLINE.`);
+        await loadState();
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+    }
+
+    async function simulateEvent() {
+      const btn = $("btnSimulate");
+      btn.disabled = true;
+      try {
+        const asset_id = $("simAsset").value;
+        const scenario = $("simScenario").value;
+        const res = await fetch("/api/simulate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sector: state.sector, asset_id, scenario }),
+        });
+        if (!res.ok) throw new Error("Simulation failed");
+        const inc = await res.json();
+        state.selectedIncidentId = inc.id;
+        showToast(`${inc.asset_name}: ${inc.action_type} (Risk ${inc.risk_score}/100)`);
+        await loadState();
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function resetDemo() {
+      await fetch("/api/reset", { method: "POST" });
+      state.selectedIncidentId = null;
+      showToast("Demo reset — all devices ONLINE.");
+      await loadState();
+    }
+
+    function connectWebSocket() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/live`);
+      ws.onopen = () => {
+        $("wsDot").classList.remove("offline");
+        $("wsLabel").textContent = "Live Monitoring";
+      };
+      ws.onmessage = () => {
+        loadState();
+      };
+      ws.onclose = () => {
+        $("wsDot").classList.add("offline");
+        $("wsLabel").textContent = "Reconnecting…";
+        setTimeout(connectWebSocket, 2500);
+      };
+    }
+
+    document.querySelectorAll("#sectorTabs .tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#sectorTabs .tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.sector = btn.dataset.sector;
+        const desc =
+          state.sector === "all"
+            ? "Unified protection across clinics, schools, and municipal utilities—zero enterprise IT team required."
+            : state.sectorsMeta[state.sector]?.description || "";
+        $("sectorDesc").textContent = desc;
+        loadState();
+      });
+    });
+
+    $("tabIncidents").addEventListener("click", () => {
+      state.view = "incidents";
+      $("tabIncidents").classList.add("active");
+      $("tabAudit").classList.remove("active");
+      renderFeed();
+    });
+
+    $("tabAudit").addEventListener("click", () => {
+      state.view = "audit";
+      $("tabAudit").classList.add("active");
+      $("tabIncidents").classList.remove("active");
+      renderFeed();
+    });
+
+    $("btnSimulate").addEventListener("click", simulateEvent);
+    $("btnReset").addEventListener("click", resetDemo);
+
+    (async () => {
+      await loadMeta();
+      await loadState();
+      connectWebSocket();
+    })();
+  </script>
+</body>
+</html>
